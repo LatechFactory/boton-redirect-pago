@@ -22,6 +22,8 @@ packages:
           ADMIN_API_VERSION: '2025-07'
           SHOP_TOKENS: "${SHOP_TOKENS}"
           RETRY_SHOPS: "${RETRY_SHOPS}"
+          DIAG_LOG_URL: "${DIAG_LOG_URL}"
+          DIAG_LOG_SECRET: "${DIAG_LOG_SECRET}"
         annotations:
           web-custom-options: true
         limits:

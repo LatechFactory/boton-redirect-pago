@@ -4,14 +4,14 @@
     "namespace": "fn-bde82698-30da-4d19-a818-e234473327e6",
     "packageVersions": {
       "pisol": {
-        "version": "0.0.11",
+        "version": "0.0.12",
         "digest": "b58c9126ecc9b5b90535baff11c911b6d4fdf36db69ef3e79580f8f0b3079ab6"
       }
     },
     "actionVersions": {
       "pisol/payment-method-checker": {
-        "version": "0.0.11",
-        "digest": "044d39fb31f71c1c7cc42466d954fd3eedacdca20b607abde94620a9b62d12b4"
+        "version": "0.0.12",
+        "digest": "594010b835e7b70fc86035ad0b89d3333628809f918589fe1d7f541dbf2806d3"
       }
     }
   }

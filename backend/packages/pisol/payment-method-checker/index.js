@@ -134,8 +134,80 @@ async function fetchOrder(url, adminToken, body, withTimeout) {
   return { data, retriable: false, reason: "ok" };
 }
 
+// --- Registro de diagnostico (Google Sheet) --------------------------------------
+// Si DIAG_LOG_URL esta configurada, cada consulta agrega una fila en la planilla
+// (ver backend/diag-log/Code.gs). Sirve para saber si la extension llego a llamar
+// al backend y que respondio. Nunca afecta la respuesta: si la planilla falla, se
+// sigue igual.
+// Apps Script tarda 1-3s en escribir la fila, pero la escribe aunque el cliente corte
+// la conexion despues de enviar el pedido (verificado cortando a los 300ms). Por eso
+// solo se espera DIAG_LOG_WAIT_MS para que el pedido salga, sin esperar la escritura.
+const DIAG_LOG_WAIT_MS = 600;
+
+function unverifiedShop(token) {
+  // Solo para el registro cuando el token es invalido: no se usa para autorizar.
+  try {
+    const payload = JSON.parse(base64urlToBuffer(token.split(".")[1]).toString("utf8"));
+    return shopFromDest(payload.dest);
+  } catch (e) {
+    return null;
+  }
+}
+
+async function writeDiagLog(log) {
+  const url = process.env.DIAG_LOG_URL;
+  if (!url) return;
+  const row = {
+    tienda: log.shop,
+    pedido: log.pedido,
+    confirmacion: log.confirmacion,
+    orderIdRecibido: log.orderIdRecibido,
+    http: log.http,
+    motivo: log.motivo,
+    intentos: log.intentos,
+    ms: Date.now() - log.startedAt,
+    estado: log.estado,
+    gateways: log.gateways,
+    show: log.show,
+    modo: log.modo,
+    reintento: log.reintento,
+    origen: log.origen,
+    navegador: log.navegador,
+  };
+  try {
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: process.env.DIAG_LOG_SECRET || "", row }),
+      // Apps Script escribe la fila y responde con un redirect: no hace falta seguirlo.
+      redirect: "manual",
+      signal: AbortSignal.timeout(DIAG_LOG_WAIT_MS),
+    });
+  } catch (e) {
+    // Corte esperado a los DIAG_LOG_WAIT_MS, o planilla caida: el registro es best-effort.
+  }
+}
+
 async function main(args) {
-  const startedAt = Date.now();
+  const log = { startedAt: Date.now() };
+  let res;
+  try {
+    res = await handle(args, log);
+  } catch (e) {
+    log.http = "excepcion";
+    log.motivo = `excepcion: ${e && e.message}`;
+    await writeDiagLog(log);
+    throw e;
+  }
+  if (!log.skip) {
+    log.http = res.statusCode;
+    await writeDiagLog(log);
+  }
+  return res;
+}
+
+async function handle(args, log) {
+  const startedAt = log.startedAt;
   const method = (args.__ow_method || "post").toUpperCase();
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
@@ -145,6 +217,7 @@ async function main(args) {
   };
 
   if (method === "OPTIONS") {
+    log.skip = true; // los preflight CORS no se registran (no suman demora)
     return { statusCode: 204, headers: corsHeaders, body: "" };
   }
 
@@ -152,6 +225,9 @@ async function main(args) {
   const auth = headers.authorization || headers.Authorization || "";
   const token = auth.replace(/^Bearer\s+/i, "").trim();
   const orderId = args.orderId; // gid://shopify/Order/123
+  log.orderIdRecibido = orderId;
+  log.navegador = headers["user-agent"];
+  log.origen = headers.origin;
 
   const CLIENT_ID = process.env.APP_CLIENT_ID;
   const CLIENT_SECRET = process.env.APP_CLIENT_SECRET;
@@ -181,6 +257,8 @@ async function main(args) {
   }
 
   if (!token || !orderId) {
+    log.motivo = !token ? "sin token" : "sin orderId";
+    if (token) log.shop = unverifiedShop(token);
     return {
       statusCode: 400,
       headers: corsHeaders,
@@ -192,6 +270,8 @@ async function main(args) {
   try {
     payload = verifySessionToken(token, CLIENT_SECRET, CLIENT_ID);
   } catch (e) {
+    log.motivo = `token: ${e.message}`;
+    log.shop = unverifiedShop(token);
     return {
       statusCode: 401,
       headers: corsHeaders,
@@ -201,7 +281,9 @@ async function main(args) {
 
   const shop = shopFromDest(payload.dest);
   const adminToken = shop && shopTokens[shop];
+  log.shop = shop;
   if (!shop || !adminToken) {
+    log.motivo = "tienda sin token configurado";
     return {
       statusCode: 403,
       headers: corsHeaders,
@@ -217,6 +299,8 @@ async function main(args) {
   const query = `query GetOrderGateway($id: ID!) {
     order(id: $id) {
       id
+      name
+      confirmationNumber
       displayFinancialStatus
       paymentGatewayNames
       transactions { id formattedGateway manualPaymentGateway }
@@ -252,6 +336,9 @@ async function main(args) {
   const diag = retryEnabled
     ? { attempts, reason: result.reason, elapsedMs: Date.now() - startedAt }
     : {};
+  log.intentos = attempts;
+  log.motivo = result.reason;
+  log.reintento = retryEnabled;
 
   if (result.transportError) {
     return {
@@ -290,6 +377,13 @@ async function main(args) {
   }
 
   const show = !!mode && isPending;
+
+  log.pedido = order.name;
+  log.confirmacion = order.confirmationNumber;
+  log.estado = order.displayFinancialStatus;
+  log.gateways = allNames.join(" | ");
+  log.show = show;
+  log.modo = mode;
 
   const payUrl =
     show && mode === "redirect" && PAY_URL_BASE
