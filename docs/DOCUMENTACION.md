@@ -49,8 +49,8 @@ Shopify no le informa a las extensiones de checkout el nombre real del método d
 | Pieza | Tecnología | Dónde vive |
 |---|---|---|
 | App Shopify "Boton Redirect Pago" | App extension-only (sin panel en el admin) | Dev Dashboard de Shopify, organización LATECH |
-| Extensión `info-metodo-pago` | Checkout UI extension (React), API 2025-07 | Checkout de Shopify |
-| Extensión `boton-redirect-pago` | Checkout UI + Customer Account UI extension (React), API 2025-07 | Thank-you page y estado del pedido |
+| Extensión `info-metodo-pago` | Checkout UI extension (Preact y Polaris web components), API 2026-10 | Checkout de Shopify |
+| Extensión `boton-redirect-pago` | Checkout UI + Customer Account UI extension (Preact y Polaris web components), API 2026-10 | Thank-you page y estado del pedido |
 | Backend `payment-method-checker` | Node.js 18, sin dependencias externas | DigitalOcean Functions |
 | Pagos por transferencia | API pública de Talo | Talo |
 | Registro de diagnóstico (opcional) | Google Apps Script + Google Sheets | Google Drive |
@@ -262,7 +262,7 @@ doctl serverless deploy . --env .env
 doctl serverless functions get pisol/payment-method-checker --url
 ```
 
-El segundo comando devuelve la URL pública. Si cambia, hay que actualizar `BACKEND_URL` en `Checkout.tsx` y `OrderStatus.tsx` y volver a publicar las extensiones.
+El segundo comando devuelve la URL pública. Si cambia, hay que actualizar `BACKEND_URL` en `src/backend.ts` y volver a publicar las extensiones.
 
 ### Agregar una tienda nueva
 
@@ -313,7 +313,10 @@ boton-redirect-pago/
 │       └── src/
 │           ├── Checkout.tsx               Thank-you page
 │           ├── OrderStatus.tsx            Estado del pedido
-│           ├── TaloTransfer.tsx           UI de transferencia (thank-you)
+│           ├── backend.ts                 URL del backend y consulta de qué mostrar
+│           ├── PayDecisionView.tsx        Vista común: cargando, botón, transferencia o error
+│           ├── TaloTransfer.tsx           Datos de la transferencia en la thank-you
+│           ├── TaloTransferUI.tsx         UI de transferencia, común a las dos páginas
 │           └── taloShared.ts              Lógica compartida de Talo
 └── backend/
     ├── project.yml                        Definición de la función en DigitalOcean

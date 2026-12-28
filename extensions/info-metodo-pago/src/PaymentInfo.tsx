@@ -1,15 +1,14 @@
+import "@shopify/ui-extensions/preact";
+import { render } from "preact";
+import { useEffect } from "preact/hooks";
 import {
-  reactExtension,
   useSelectedPaymentOptions,
   useAvailablePaymentOptions,
-  Banner,
-  Text,
-} from "@shopify/ui-extensions-react/checkout";
-import { useEffect } from "react";
+} from "@shopify/ui-extensions/checkout/preact";
 
-const TARGET = "purchase.checkout.payment-method-list.render-after";
-
-export default reactExtension(TARGET, () => <Extension />);
+export default async () => {
+  render(<Extension />, document.body);
+};
 
 // Texto para la opcion "Tarjeta de crédito/débito" (redirect a la pasarela).
 const MESSAGE_CARD =
@@ -73,8 +72,8 @@ function Extension() {
   if (!message) return null;
 
   return (
-    <Banner>
-      <Text appearance="subdued">{message}</Text>
-    </Banner>
+    <s-banner tone="info">
+      <s-text color="subdued">{message}</s-text>
+    </s-banner>
   );
 }
