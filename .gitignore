@@ -27,3 +27,5 @@ extensions/*/dist
 # Ignore shopify files created during app dev
 .shopify/*
 .shopify.lock
+# archivo generado por el build de Shopify CLI
+extensions/*/manifest.json
