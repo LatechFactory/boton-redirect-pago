@@ -25,7 +25,7 @@ export function PayDecisionView({
   if (decision.status === "redirect") {
     return (
       <s-stack gap="small-200">
-        <s-button variant="primary" href={decision.payUrl}>
+        <s-button variant="primary" href={decision.payUrl} inlineSize="fill">
           IR A PAGAR
         </s-button>
       </s-stack>
